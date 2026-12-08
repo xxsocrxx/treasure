@@ -1,6 +1,7 @@
 --// ============================================================
---// AUTO TRADE MINI HUB (STANDALONE)
---// Khusus Pets | Max 40/Trade | Filter Mutasi | Auto Ready & Confirm
+--// AUTO TRADE MINI HUB (STANDALONE) - v1.2
+--// 1 Toggle All-in-One (Auto Request, Accept, Offer, Ready, Confirm)
+--// Dropdown Player & Pet | Wider UI | Larger Text | Max 40 Pets
 --// ============================================================
 
 if type(_G.__AutoTradeMiniHubCleanup) == "function" then
@@ -15,7 +16,7 @@ local CoreGui = game:GetService("CoreGui")
 
 local LocalPlayer = Players.LocalPlayer
 
---// Identity helper (anti error "lacking capability Plugin" saat update UI)
+--// Identity helper
 local function elevateIdentity()
     if type(setthreadidentity) == "function" then
         pcall(setthreadidentity, 8)
@@ -82,27 +83,25 @@ local mutationFilters = {
     Rainbow = false,
 }
 
-local selectedPetNames = {} -- [petName] = true
+local selectedPetNames = {}
 local targetUserId = nil
 local targetDisplayName = nil
 local maxPerTrade = 40
 
-local autoTradeSender = false
-local autoTradeReceiver = false
+local autoTradeEnabled = false
 
 --// Trade Session State
 local tradeActive = false
 local tradePartnerId = nil
 local tradeRevision = 0
 local tradeOfferSent = false
+local tradeHasAnyOffer = false
 local tradeReadyUnlockAt = 0
 local tradeMyLocked = false
 local tradeInReview = false
 local tradeMyConfirmed = false
 local lastOfferBatchCount = 0
 local totalTradedCount = 0
-local lastStatusTitle = "Idle"
-local lastStatusDetail = "Pilih target player & pet, lalu nyalakan Auto Trade."
 
 --// ============================================================
 --// PET SCANNING & MUTATION MATCHING
@@ -128,13 +127,9 @@ end
 
 local function isPetTradeable(pet, uid, equippedSet)
     if type(pet) ~= "table" then return false end
-    -- Skip Equipped
     if pet.Equip == true or equippedSet[uid] then return false end
-    -- Skip Frozen / At sea
     if pet.Frozen ~= nil then return false end
-    -- Skip Locked
     if pet.Locked == true then return false end
-    -- Cek filter mutasi
     local tierKey = classifyTier(pet.Tier)
     if not mutationFilters[tierKey] then return false end
     return true
@@ -152,9 +147,6 @@ local function buildEquippedSet(petsData)
     return set
 end
 
--- Return:
---   groups: { { Name = "...", Count = N, Tiers = { Normal = x, ... } }, ... }
---   matchingUids: { uid1, uid2, ... } (hanya pet yang namanya dicentang di selectedPetNames)
 local function scanTradeablePets()
     local data = getProfileData()
     local petsData = data and data.Pets
@@ -200,7 +192,6 @@ local function scanTradeablePets()
         return a.Name < b.Name
     end)
 
-    -- Urutkan dari power kecil ke besar biar konsisten
     table.sort(matchingList, function(a, b)
         if a.Name ~= b.Name then return a.Name < b.Name end
         return a.Power < b.Power
@@ -215,7 +206,7 @@ local function scanTradeablePets()
 end
 
 --// ============================================================
---// UI BUILDER (Midnight Mini Standalone)
+--// UI BUILDER (Wider + Larger Text + Dropdowns)
 --// ============================================================
 local Theme = {
     Bg = Color3.fromRGB(14, 16, 22),
@@ -288,9 +279,9 @@ local function updateScale()
     local cam = workspace.CurrentCamera
     if not cam then return end
     local vp = cam.ViewportSize
-    local s = math.clamp(math.min(vp.X / 1280, vp.Y / 720), 0.72, 1.05)
+    local s = math.clamp(math.min(vp.X / 1150, vp.Y / 680), 0.85, 1.08)
     if vp.X < 750 then
-        s = math.clamp(vp.Y / 620, 0.72, 0.92)
+        s = math.clamp(vp.Y / 600, 0.8, 0.96)
     end
     UIScale.Scale = s
 end
@@ -299,42 +290,42 @@ if workspace.CurrentCamera then
     trackConn(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale))
 end
 
--- Main Window
+-- Main Window (430 x 510)
 local MainFrame = make("Frame", {
     Name = "MainFrame",
-    Size = UDim2.fromOffset(355, 510),
-    Position = UDim2.new(0.5, -177, 0.5, -255),
+    Size = UDim2.fromOffset(430, 510),
+    Position = UDim2.new(0.5, -215, 0.5, -255),
     BackgroundColor3 = Theme.Bg,
     BorderSizePixel = 0,
     ClipsDescendants = true,
     Parent = ScreenGui,
 }, {
     make("UICorner", { CornerRadius = UDim.new(0, 12) }),
-    make("UIStroke", { Color = Theme.Border, Thickness = 1.2 }),
+    make("UIStroke", { Color = Theme.Border, Thickness = 1.4 }),
 })
 
 -- Floating Pill (saat Minimize)
 local PillBtn = make("TextButton", {
     Name = "MinimizedPill",
-    Size = UDim2.fromOffset(170, 34),
-    Position = UDim2.new(0.5, -85, 0, 18),
+    Size = UDim2.fromOffset(195, 38),
+    Position = UDim2.new(0.5, -97, 0, 18),
     BackgroundColor3 = Theme.Topbar,
-    Text = "  Auto Trade Hub",
+    Text = "   Auto Trade Hub",
     TextColor3 = Theme.Text,
     Font = Enum.Font.GothamBold,
-    TextSize = 12,
+    TextSize = 14,
     TextXAlignment = Enum.TextXAlignment.Left,
     Visible = false,
     AutoButtonColor = false,
     Parent = ScreenGui,
 }, {
     make("UICorner", { CornerRadius = UDim.new(1, 0) }),
-    make("UIStroke", { Color = Theme.Accent, Thickness = 1.2 }),
+    make("UIStroke", { Color = Theme.Accent, Thickness = 1.4 }),
 })
 
 local PillDot = make("Frame", {
-    Size = UDim2.fromOffset(8, 8),
-    Position = UDim2.new(1, -18, 0.5, -4),
+    Size = UDim2.fromOffset(10, 10),
+    Position = UDim2.new(1, -20, 0.5, -5),
     BackgroundColor3 = Theme.Muted,
     BorderSizePixel = 0,
     Parent = PillBtn,
@@ -345,7 +336,7 @@ local PillDot = make("Frame", {
 -- Topbar
 local Topbar = make("Frame", {
     Name = "Topbar",
-    Size = UDim2.new(1, 0, 0, 42),
+    Size = UDim2.new(1, 0, 0, 48),
     BackgroundColor3 = Theme.Topbar,
     BorderSizePixel = 0,
     Parent = MainFrame,
@@ -359,52 +350,52 @@ local Topbar = make("Frame", {
 })
 
 make("TextLabel", {
-    Size = UDim2.new(1, -90, 0, 20),
-    Position = UDim2.fromOffset(14, 5),
+    Size = UDim2.new(1, -100, 0, 22),
+    Position = UDim2.fromOffset(14, 6),
     BackgroundTransparency = 1,
     Text = "Auto Trade Hub",
     TextColor3 = Theme.Text,
     Font = Enum.Font.GothamBold,
-    TextSize = 14,
+    TextSize = 16,
     TextXAlignment = Enum.TextXAlignment.Left,
     Parent = Topbar,
 })
 
 make("TextLabel", {
-    Size = UDim2.new(1, -90, 0, 14),
-    Position = UDim2.fromOffset(14, 23),
+    Size = UDim2.new(1, -100, 0, 16),
+    Position = UDim2.fromOffset(14, 27),
     BackgroundTransparency = 1,
     Text = "Pets • Max 40 • Skip Equip & At Sea",
     TextColor3 = Theme.Subtext,
     Font = Enum.Font.Gotham,
-    TextSize = 10,
+    TextSize = 12,
     TextXAlignment = Enum.TextXAlignment.Left,
     Parent = Topbar,
 })
 
 local function makeTopBtn(text, offsetX, hoverColor)
     local btn = make("TextButton", {
-        Size = UDim2.fromOffset(26, 26),
-        Position = UDim2.new(1, offsetX, 0.5, -13),
+        Size = UDim2.fromOffset(30, 30),
+        Position = UDim2.new(1, offsetX, 0.5, -15),
         BackgroundColor3 = Theme.Card,
         Text = text,
         TextColor3 = Theme.Text,
         Font = Enum.Font.GothamBold,
-        TextSize = 13,
+        TextSize = 15,
         AutoButtonColor = false,
         Parent = Topbar,
     }, {
-        make("UICorner", { CornerRadius = UDim.new(0, 7) }),
+        make("UICorner", { CornerRadius = UDim.new(0, 8) }),
     })
     btn.MouseEnter:Connect(function() tween(btn, 0.12, { BackgroundColor3 = hoverColor }) end)
     btn.MouseLeave:Connect(function() tween(btn, 0.12, { BackgroundColor3 = Theme.Card }) end)
     return btn
 end
 
-local MinBtn = makeTopBtn("-", -64, Theme.CardHover)
-local CloseBtn = makeTopBtn("X", -34, Theme.Danger)
+local MinBtn = makeTopBtn("-", -74, Theme.CardHover)
+local CloseBtn = makeTopBtn("X", -38, Theme.Danger)
 
--- Dragging helper (MainFrame & PillBtn)
+-- Dragging helper
 local function makeDraggable(handle, target)
     local dragging = false
     local dragStart, startPos
@@ -433,24 +424,24 @@ makeDraggable(PillBtn, PillBtn)
 -- Scrollable Content
 local Body = make("ScrollingFrame", {
     Name = "Body",
-    Size = UDim2.new(1, 0, 1, -42),
-    Position = UDim2.fromOffset(0, 42),
+    Size = UDim2.new(1, 0, 1, -48),
+    Position = UDim2.fromOffset(0, 48),
     BackgroundTransparency = 1,
     BorderSizePixel = 0,
-    ScrollBarThickness = 4,
+    ScrollBarThickness = 5,
     ScrollBarImageColor3 = Theme.Border,
     CanvasSize = UDim2.new(0, 0, 0, 0),
     AutomaticCanvasSize = Enum.AutomaticSize.Y,
     Parent = MainFrame,
 }, {
     make("UIPadding", {
-        PaddingTop = UDim.new(0, 10),
-        PaddingBottom = UDim.new(0, 12),
-        PaddingLeft = UDim.new(0, 12),
-        PaddingRight = UDim.new(0, 12),
+        PaddingTop = UDim.new(0, 12),
+        PaddingBottom = UDim.new(0, 14),
+        PaddingLeft = UDim.new(0, 14),
+        PaddingRight = UDim.new(0, 14),
     }),
     make("UIListLayout", {
-        Padding = UDim.new(0, 8),
+        Padding = UDim.new(0, 9),
         SortOrder = Enum.SortOrder.LayoutOrder,
     }),
 })
@@ -463,12 +454,12 @@ end
 
 local function createSectionTitle(text)
     return make("TextLabel", {
-        Size = UDim2.new(1, 0, 0, 16),
+        Size = UDim2.new(1, 0, 0, 18),
         BackgroundTransparency = 1,
         Text = string.upper(text),
         TextColor3 = Theme.Accent,
         Font = Enum.Font.GothamBold,
-        TextSize = 10,
+        TextSize = 12,
         TextXAlignment = Enum.TextXAlignment.Left,
         LayoutOrder = nextOrder(),
         Parent = Body,
@@ -478,33 +469,33 @@ end
 local function createToggleRow(labelText, defaultVal, callback)
     local state = defaultVal == true
     local card = make("TextButton", {
-        Size = UDim2.new(1, 0, 0, 34),
+        Size = UDim2.new(1, 0, 0, 38),
         BackgroundColor3 = Theme.Card,
         Text = "",
         AutoButtonColor = false,
         LayoutOrder = nextOrder(),
         Parent = Body,
     }, {
-        make("UICorner", { CornerRadius = UDim.new(0, 8) }),
+        make("UICorner", { CornerRadius = UDim.new(0, 9) }),
         make("UIStroke", { Color = Theme.Border, Thickness = 1 }),
     })
 
     make("TextLabel", {
-        Size = UDim2.new(1, -60, 1, 0),
-        Position = UDim2.fromOffset(10, 0),
+        Size = UDim2.new(1, -68, 1, 0),
+        Position = UDim2.fromOffset(12, 0),
         BackgroundTransparency = 1,
         Text = labelText,
         TextColor3 = Theme.Text,
         Font = Enum.Font.GothamMedium,
-        TextSize = 11.5,
+        TextSize = 13.5,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
         Parent = card,
     })
 
     local track = make("Frame", {
-        Size = UDim2.fromOffset(36, 18),
-        Position = UDim2.new(1, -46, 0.5, -9),
+        Size = UDim2.fromOffset(42, 22),
+        Position = UDim2.new(1, -54, 0.5, -11),
         BackgroundColor3 = state and Theme.Accent or Theme.Border,
         BorderSizePixel = 0,
         Parent = card,
@@ -513,8 +504,8 @@ local function createToggleRow(labelText, defaultVal, callback)
     })
 
     local knob = make("Frame", {
-        Size = UDim2.fromOffset(14, 14),
-        Position = state and UDim2.fromOffset(20, 2) or UDim2.fromOffset(2, 2),
+        Size = UDim2.fromOffset(16, 16),
+        Position = state and UDim2.fromOffset(23, 3) or UDim2.fromOffset(3, 3),
         BackgroundColor3 = Theme.Text,
         BorderSizePixel = 0,
         Parent = track,
@@ -526,7 +517,7 @@ local function createToggleRow(labelText, defaultVal, callback)
         state = newVal == true
         elevateIdentity()
         tween(track, 0.14, { BackgroundColor3 = state and Theme.Accent or Theme.Border })
-        tween(knob, 0.14, { Position = state and UDim2.fromOffset(20, 2) or UDim2.fromOffset(2, 2) })
+        tween(knob, 0.14, { Position = state and UDim2.fromOffset(23, 3) or UDim2.fromOffset(3, 3) })
         if not silent and callback then
             callback(state)
         end
@@ -544,7 +535,7 @@ end
 
 --// 1. LIVE STATUS CARD
 local StatusCard = make("Frame", {
-    Size = UDim2.new(1, 0, 0, 56),
+    Size = UDim2.new(1, 0, 0, 64),
     BackgroundColor3 = Theme.Card,
     BorderSizePixel = 0,
     LayoutOrder = nextOrder(),
@@ -555,26 +546,26 @@ local StatusCard = make("Frame", {
 })
 
 local StatusTitle = make("TextLabel", {
-    Size = UDim2.new(1, -20, 0, 18),
-    Position = UDim2.fromOffset(10, 6),
+    Size = UDim2.new(1, -22, 0, 20),
+    Position = UDim2.fromOffset(12, 8),
     BackgroundTransparency = 1,
     Text = "Status: Idle",
     TextColor3 = Theme.Accent,
     Font = Enum.Font.GothamBold,
-    TextSize = 12,
+    TextSize = 14,
     TextXAlignment = Enum.TextXAlignment.Left,
     TextTruncate = Enum.TextTruncate.AtEnd,
     Parent = StatusCard,
 })
 
 local StatusDetail = make("TextLabel", {
-    Size = UDim2.new(1, -20, 0, 28),
-    Position = UDim2.fromOffset(10, 24),
+    Size = UDim2.new(1, -22, 0, 32),
+    Position = UDim2.fromOffset(12, 28),
     BackgroundTransparency = 1,
-    Text = lastStatusDetail,
+    Text = "Pilih target & pet (atau langsung ON untuk auto accept).",
     TextColor3 = Theme.Subtext,
     Font = Enum.Font.Gotham,
-    TextSize = 10.5,
+    TextSize = 12.5,
     TextXAlignment = Enum.TextXAlignment.Left,
     TextYAlignment = Enum.TextYAlignment.Top,
     TextWrapped = true,
@@ -582,79 +573,107 @@ local StatusDetail = make("TextLabel", {
 })
 
 local function setStatus(title, detail, color)
-    lastStatusTitle = title
-    lastStatusDetail = detail
     if destroyed then return end
     elevateIdentity()
     pcall(function()
         StatusTitle.Text = "Status: " .. tostring(title)
         StatusTitle.TextColor3 = color or Theme.Accent
         StatusDetail.Text = tostring(detail)
-        PillDot.BackgroundColor3 = (autoTradeSender or autoTradeReceiver) and Theme.Success or Theme.Muted
+        PillDot.BackgroundColor3 = autoTradeEnabled and Theme.Success or Theme.Muted
     end)
 end
 
---// 2. TARGET PLAYER (SCAN SERVER)
+--// 2. TARGET PLAYER (DROPDOWN)
 createSectionTitle("1. Target Player (Server)")
 
-local PlayerHeader = make("Frame", {
-    Size = UDim2.new(1, 0, 0, 28),
+local playerDropdownOpen = false
+
+local PlayerDropRow = make("Frame", {
+    Size = UDim2.new(1, 0, 0, 38),
     BackgroundTransparency = 1,
     LayoutOrder = nextOrder(),
     Parent = Body,
 })
 
-local SelectedPlayerLabel = make("TextLabel", {
-    Size = UDim2.new(1, -78, 1, 0),
+local PlayerDropBtn = make("TextButton", {
+    Size = UDim2.new(1, -86, 1, 0),
     BackgroundColor3 = Theme.Card,
-    Text = "  Target: (Belum dipilih)",
-    TextColor3 = Theme.Subtext,
-    Font = Enum.Font.GothamMedium,
-    TextSize = 11,
-    TextXAlignment = Enum.TextXAlignment.Left,
-    TextTruncate = Enum.TextTruncate.AtEnd,
-    Parent = PlayerHeader,
+    Text = "",
+    AutoButtonColor = false,
+    Parent = PlayerDropRow,
 }, {
-    make("UICorner", { CornerRadius = UDim.new(0, 7) }),
+    make("UICorner", { CornerRadius = UDim.new(0, 9) }),
     make("UIStroke", { Color = Theme.Border, Thickness = 1 }),
 })
 
+local PlayerDropLabel = make("TextLabel", {
+    Size = UDim2.new(1, -34, 1, 0),
+    Position = UDim2.fromOffset(12, 0),
+    BackgroundTransparency = 1,
+    Text = "Pilih Target Player...",
+    TextColor3 = Theme.Subtext,
+    Font = Enum.Font.GothamMedium,
+    TextSize = 13.5,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    TextTruncate = Enum.TextTruncate.AtEnd,
+    Parent = PlayerDropBtn,
+})
+
+local PlayerDropArrow = make("TextLabel", {
+    Size = UDim2.fromOffset(24, 38),
+    Position = UDim2.new(1, -28, 0, 0),
+    BackgroundTransparency = 1,
+    Text = "▼",
+    TextColor3 = Theme.Accent,
+    Font = Enum.Font.GothamBold,
+    TextSize = 12,
+    Parent = PlayerDropBtn,
+})
+
 local RefreshPlayerBtn = make("TextButton", {
-    Size = UDim2.fromOffset(72, 28),
-    Position = UDim2.new(1, -72, 0, 0),
+    Size = UDim2.fromOffset(80, 38),
+    Position = UDim2.new(1, -80, 0, 0),
     BackgroundColor3 = Theme.AccentDim,
     Text = "Refresh",
     TextColor3 = Theme.Accent,
     Font = Enum.Font.GothamBold,
-    TextSize = 11,
+    TextSize = 13,
     AutoButtonColor = false,
-    Parent = PlayerHeader,
+    Parent = PlayerDropRow,
 }, {
-    make("UICorner", { CornerRadius = UDim.new(0, 7) }),
+    make("UICorner", { CornerRadius = UDim.new(0, 9) }),
     make("UIStroke", { Color = Theme.Accent, Thickness = 1 }),
 })
 
-local PlayerListFrame = make("ScrollingFrame", {
-    Size = UDim2.new(1, 0, 0, 86),
+local PlayerDropPanel = make("ScrollingFrame", {
+    Size = UDim2.new(1, 0, 0, 124),
     BackgroundColor3 = Theme.Card,
     BorderSizePixel = 0,
-    ScrollBarThickness = 3,
+    ScrollBarThickness = 4,
     ScrollBarImageColor3 = Theme.Border,
     CanvasSize = UDim2.new(0, 0, 0, 0),
     AutomaticCanvasSize = Enum.AutomaticSize.Y,
+    Visible = false,
     LayoutOrder = nextOrder(),
     Parent = Body,
 }, {
-    make("UICorner", { CornerRadius = UDim.new(0, 8) }),
-    make("UIStroke", { Color = Theme.Border, Thickness = 1 }),
-    make("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4) }),
-    make("UIListLayout", { Padding = UDim.new(0, 3) }),
+    make("UICorner", { CornerRadius = UDim.new(0, 9) }),
+    make("UIStroke", { Color = Theme.Accent, Thickness = 1 }),
+    make("UIPadding", { PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6), PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }),
+    make("UIListLayout", { Padding = UDim.new(0, 4) }),
 })
+
+local function setPlayerDropdown(open)
+    playerDropdownOpen = open
+    elevateIdentity()
+    PlayerDropPanel.Visible = open
+    PlayerDropArrow.Text = open and "▲" or "▼"
+end
 
 local function refreshPlayerList()
     if destroyed then return end
     elevateIdentity()
-    for _, ch in ipairs(PlayerListFrame:GetChildren()) do
+    for _, ch in ipairs(PlayerDropPanel:GetChildren()) do
         if ch:IsA("TextButton") or ch:IsA("TextLabel") then ch:Destroy() end
     end
 
@@ -668,13 +687,13 @@ local function refreshPlayerList()
 
     if #others == 0 then
         make("TextLabel", {
-            Size = UDim2.new(1, 0, 0, 24),
+            Size = UDim2.new(1, 0, 0, 28),
             BackgroundTransparency = 1,
             Text = "Tidak ada player lain di server.",
             TextColor3 = Theme.Muted,
             Font = Enum.Font.Gotham,
-            TextSize = 11,
-            Parent = PlayerListFrame,
+            TextSize = 13,
+            Parent = PlayerDropPanel,
         })
         return
     end
@@ -685,31 +704,41 @@ local function refreshPlayerList()
             and (plr.DisplayName .. " (@" .. plr.Name .. ")")
             or plr.Name
         local btn = make("TextButton", {
-            Size = UDim2.new(1, 0, 0, 24),
+            Size = UDim2.new(1, 0, 0, 30),
             BackgroundColor3 = isSel and Theme.AccentDim or Theme.Bg,
             Text = (isSel and "  [✓] " or "  ") .. label,
             TextColor3 = isSel and Theme.Accent or Theme.Text,
             Font = isSel and Enum.Font.GothamBold or Enum.Font.Gotham,
-            TextSize = 11,
+            TextSize = 13,
             TextXAlignment = Enum.TextXAlignment.Left,
             TextTruncate = Enum.TextTruncate.AtEnd,
             AutoButtonColor = false,
-            Parent = PlayerListFrame,
+            Parent = PlayerDropPanel,
         }, {
-            make("UICorner", { CornerRadius = UDim.new(0, 6) }),
+            make("UICorner", { CornerRadius = UDim.new(0, 7) }),
         })
 
         btn.MouseButton1Click:Connect(function()
             targetUserId = plr.UserId
             targetDisplayName = label
-            SelectedPlayerLabel.Text = "  Target: " .. label
-            SelectedPlayerLabel.TextColor3 = Theme.Success
+            PlayerDropLabel.Text = "Target: " .. label
+            PlayerDropLabel.TextColor3 = Theme.Success
             refreshPlayerList()
+            setPlayerDropdown(false)
         end)
     end
 end
 
-RefreshPlayerBtn.MouseButton1Click:Connect(refreshPlayerList)
+PlayerDropBtn.MouseButton1Click:Connect(function()
+    if not playerDropdownOpen then refreshPlayerList() end
+    setPlayerDropdown(not playerDropdownOpen)
+end)
+
+RefreshPlayerBtn.MouseButton1Click:Connect(function()
+    refreshPlayerList()
+    setPlayerDropdown(true)
+end)
+
 trackConn(Players.PlayerAdded:Connect(function() task.defer(refreshPlayerList) end))
 trackConn(Players.PlayerRemoving:Connect(function(plr)
     if plr.UserId == targetUserId then
@@ -717,8 +746,8 @@ trackConn(Players.PlayerRemoving:Connect(function(plr)
         targetDisplayName = nil
         elevateIdentity()
         pcall(function()
-            SelectedPlayerLabel.Text = "  Target: (Player keluar server)"
-            SelectedPlayerLabel.TextColor3 = Theme.Warning
+            PlayerDropLabel.Text = "Target keluar server — pilih ulang"
+            PlayerDropLabel.TextColor3 = Theme.Warning
         end)
     end
     task.defer(refreshPlayerList)
@@ -742,65 +771,137 @@ bindMutationToggle("Include Mutasi Shiny To Trade", "Shiny", false)
 bindMutationToggle("Include Mutasi Diamond To Trade", "Diamond", false)
 bindMutationToggle("Include Mutasi Rainbow To Trade", "Rainbow", false)
 
---// 4. PET LIST (SCAN BAG)
+--// 4. PET LIST (DROPDOWN)
 createSectionTitle("3. Daftar Pet di Bag (Skip Equip & At Sea)")
 
-local PetToolbar = make("Frame", {
-    Size = UDim2.new(1, 0, 0, 26),
+local petDropdownOpen = false
+
+local PetDropRow = make("Frame", {
+    Size = UDim2.new(1, 0, 0, 38),
     BackgroundTransparency = 1,
     LayoutOrder = nextOrder(),
     Parent = Body,
 })
 
-local function makeSmallBtn(text, posX, width, bg, fg)
-    return make("TextButton", {
-        Size = UDim2.fromOffset(width, 26),
-        Position = UDim2.fromOffset(posX, 0),
-        BackgroundColor3 = bg,
-        Text = text,
-        TextColor3 = fg,
-        Font = Enum.Font.GothamBold,
-        TextSize = 10.5,
-        AutoButtonColor = false,
-        Parent = PetToolbar,
-    }, {
-        make("UICorner", { CornerRadius = UDim.new(0, 6) }),
-        make("UIStroke", { Color = Theme.Border, Thickness = 1 }),
-    })
-end
-
-local ScanBagBtn = makeSmallBtn("Scan Bag", 0, 82, Theme.AccentDim, Theme.Accent)
-local SelectAllBtn = makeSmallBtn("Select All", 88, 76, Theme.Card, Theme.Success)
-local ClearAllBtn = makeSmallBtn("Clear", 170, 58, Theme.Card, Theme.Danger)
-
-local SelectedCountLabel = make("TextLabel", {
-    Size = UDim2.new(1, -234, 1, 0),
-    Position = UDim2.fromOffset(234, 0),
-    BackgroundTransparency = 1,
-    Text = "0 pet",
-    TextColor3 = Theme.Subtext,
-    Font = Enum.Font.GothamBold,
-    TextSize = 10.5,
-    TextXAlignment = Enum.TextXAlignment.Right,
-    Parent = PetToolbar,
+local PetDropBtn = make("TextButton", {
+    Size = UDim2.new(1, -86, 1, 0),
+    BackgroundColor3 = Theme.Card,
+    Text = "",
+    AutoButtonColor = false,
+    Parent = PetDropRow,
+}, {
+    make("UICorner", { CornerRadius = UDim.new(0, 9) }),
+    make("UIStroke", { Color = Theme.Border, Thickness = 1 }),
 })
 
-local PetListFrame = make("ScrollingFrame", {
-    Size = UDim2.new(1, 0, 0, 128),
+local PetDropLabel = make("TextLabel", {
+    Size = UDim2.new(1, -34, 1, 0),
+    Position = UDim2.fromOffset(12, 0),
+    BackgroundTransparency = 1,
+    Text = "Pilih Pet... (0 siap)",
+    TextColor3 = Theme.Subtext,
+    Font = Enum.Font.GothamMedium,
+    TextSize = 13.5,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    TextTruncate = Enum.TextTruncate.AtEnd,
+    Parent = PetDropBtn,
+})
+
+local PetDropArrow = make("TextLabel", {
+    Size = UDim2.fromOffset(24, 38),
+    Position = UDim2.new(1, -28, 0, 0),
+    BackgroundTransparency = 1,
+    Text = "▼",
+    TextColor3 = Theme.Accent,
+    Font = Enum.Font.GothamBold,
+    TextSize = 12,
+    Parent = PetDropBtn,
+})
+
+local ScanBagBtn = make("TextButton", {
+    Size = UDim2.fromOffset(80, 38),
+    Position = UDim2.new(1, -80, 0, 0),
+    BackgroundColor3 = Theme.AccentDim,
+    Text = "Scan Bag",
+    TextColor3 = Theme.Accent,
+    Font = Enum.Font.GothamBold,
+    TextSize = 13,
+    AutoButtonColor = false,
+    Parent = PetDropRow,
+}, {
+    make("UICorner", { CornerRadius = UDim.new(0, 9) }),
+    make("UIStroke", { Color = Theme.Accent, Thickness = 1 }),
+})
+
+local PetDropContainer = make("Frame", {
+    Size = UDim2.new(1, 0, 0, 186),
     BackgroundColor3 = Theme.Card,
     BorderSizePixel = 0,
-    ScrollBarThickness = 3,
-    ScrollBarImageColor3 = Theme.Border,
-    CanvasSize = UDim2.new(0, 0, 0, 0),
-    AutomaticCanvasSize = Enum.AutomaticSize.Y,
+    Visible = false,
     LayoutOrder = nextOrder(),
     Parent = Body,
 }, {
-    make("UICorner", { CornerRadius = UDim.new(0, 8) }),
-    make("UIStroke", { Color = Theme.Border, Thickness = 1 }),
-    make("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4) }),
-    make("UIListLayout", { Padding = UDim.new(0, 3) }),
+    make("UICorner", { CornerRadius = UDim.new(0, 9) }),
+    make("UIStroke", { Color = Theme.Accent, Thickness = 1 }),
 })
+
+local PetDropTools = make("Frame", {
+    Size = UDim2.new(1, -12, 0, 30),
+    Position = UDim2.fromOffset(6, 6),
+    BackgroundTransparency = 1,
+    Parent = PetDropContainer,
+})
+
+local SelectAllBtn = make("TextButton", {
+    Size = UDim2.new(0.5, -3, 1, 0),
+    Position = UDim2.fromOffset(0, 0),
+    BackgroundColor3 = Theme.Bg,
+    Text = "Select All",
+    TextColor3 = Theme.Success,
+    Font = Enum.Font.GothamBold,
+    TextSize = 12.5,
+    AutoButtonColor = false,
+    Parent = PetDropTools,
+}, {
+    make("UICorner", { CornerRadius = UDim.new(0, 7) }),
+    make("UIStroke", { Color = Theme.Border, Thickness = 1 }),
+})
+
+local ClearAllBtn = make("TextButton", {
+    Size = UDim2.new(0.5, -3, 1, 0),
+    Position = UDim2.new(0.5, 3, 0, 0),
+    BackgroundColor3 = Theme.Bg,
+    Text = "Clear",
+    TextColor3 = Theme.Danger,
+    Font = Enum.Font.GothamBold,
+    TextSize = 12.5,
+    AutoButtonColor = false,
+    Parent = PetDropTools,
+}, {
+    make("UICorner", { CornerRadius = UDim.new(0, 7) }),
+    make("UIStroke", { Color = Theme.Border, Thickness = 1 }),
+})
+
+local PetListScroll = make("ScrollingFrame", {
+    Size = UDim2.new(1, -12, 1, -46),
+    Position = UDim2.fromOffset(6, 40),
+    BackgroundTransparency = 1,
+    BorderSizePixel = 0,
+    ScrollBarThickness = 4,
+    ScrollBarImageColor3 = Theme.Border,
+    CanvasSize = UDim2.new(0, 0, 0, 0),
+    AutomaticCanvasSize = Enum.AutomaticSize.Y,
+    Parent = PetDropContainer,
+}, {
+    make("UIListLayout", { Padding = UDim.new(0, 4) }),
+})
+
+local function setPetDropdown(open)
+    petDropdownOpen = open
+    elevateIdentity()
+    PetDropContainer.Visible = open
+    PetDropArrow.Text = open and "▲" or "▼"
+end
 
 local cachedGroups = {}
 
@@ -810,21 +911,32 @@ refreshPetList = function()
     local groups, matchingUids = scanTradeablePets()
     cachedGroups = groups
 
-    for _, ch in ipairs(PetListFrame:GetChildren()) do
+    for _, ch in ipairs(PetListScroll:GetChildren()) do
         if ch:IsA("TextButton") or ch:IsA("TextLabel") then ch:Destroy() end
     end
 
-    SelectedCountLabel.Text = tostring(#matchingUids) .. " siap"
+    local selectedTypes = 0
+    for _, g in ipairs(groups) do
+        if selectedPetNames[g.Name] then selectedTypes += 1 end
+    end
+
+    if #matchingUids > 0 then
+        PetDropLabel.Text = string.format("%d jenis pet • %d siap trade", selectedTypes, #matchingUids)
+        PetDropLabel.TextColor3 = Theme.Success
+    else
+        PetDropLabel.Text = string.format("Pilih Pet... (%d jenis tersedia)", #groups)
+        PetDropLabel.TextColor3 = Theme.Subtext
+    end
 
     if #groups == 0 then
         make("TextLabel", {
-            Size = UDim2.new(1, 0, 0, 26),
+            Size = UDim2.new(1, 0, 0, 30),
             BackgroundTransparency = 1,
             Text = "Tidak ada pet yang cocok dengan filter.",
             TextColor3 = Theme.Muted,
             Font = Enum.Font.Gotham,
-            TextSize = 11,
-            Parent = PetListFrame,
+            TextSize = 13,
+            Parent = PetListScroll,
         })
         return
     end
@@ -832,18 +944,18 @@ refreshPetList = function()
     for _, g in ipairs(groups) do
         local checked = selectedPetNames[g.Name] == true
         local row = make("TextButton", {
-            Size = UDim2.new(1, 0, 0, 25),
+            Size = UDim2.new(1, 0, 0, 30),
             BackgroundColor3 = checked and Theme.AccentDim or Theme.Bg,
             Text = string.format("  %s %s  (x%d)", checked and "[✓]" or "[  ]", g.Name, g.Count),
             TextColor3 = checked and Theme.Accent or Theme.Text,
             Font = checked and Enum.Font.GothamBold or Enum.Font.Gotham,
-            TextSize = 11,
+            TextSize = 13,
             TextXAlignment = Enum.TextXAlignment.Left,
             TextTruncate = Enum.TextTruncate.AtEnd,
             AutoButtonColor = false,
-            Parent = PetListFrame,
+            Parent = PetListScroll,
         }, {
-            make("UICorner", { CornerRadius = UDim.new(0, 6) }),
+            make("UICorner", { CornerRadius = UDim.new(0, 7) }),
         })
 
         row.MouseButton1Click:Connect(function()
@@ -857,13 +969,23 @@ refreshPetList = function()
     end
 end
 
-ScanBagBtn.MouseButton1Click:Connect(refreshPetList)
+PetDropBtn.MouseButton1Click:Connect(function()
+    if not petDropdownOpen then refreshPetList() end
+    setPetDropdown(not petDropdownOpen)
+end)
+
+ScanBagBtn.MouseButton1Click:Connect(function()
+    refreshPetList()
+    setPetDropdown(true)
+end)
+
 SelectAllBtn.MouseButton1Click:Connect(function()
     for _, g in ipairs(cachedGroups) do
         selectedPetNames[g.Name] = true
     end
     refreshPetList()
 end)
+
 ClearAllBtn.MouseButton1Click:Connect(function()
     table.clear(selectedPetNames)
     refreshPetList()
@@ -873,12 +995,12 @@ end)
 createSectionTitle("4. Jumlah Pet Per Trade (Maks 40)")
 
 local BatchRow = make("Frame", {
-    Size = UDim2.new(1, 0, 0, 28),
+    Size = UDim2.new(1, 0, 0, 34),
     BackgroundTransparency = 1,
     LayoutOrder = nextOrder(),
     Parent = Body,
 }, {
-    make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6) }),
+    make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 7) }),
 })
 
 local batchButtons = {}
@@ -893,16 +1015,16 @@ end
 
 for _, val in ipairs({ 10, 20, 30, 40 }) do
     local b = make("TextButton", {
-        Size = UDim2.new(0.25, -4.5, 1, 0),
+        Size = UDim2.new(0.25, -5.25, 1, 0),
         BackgroundColor3 = Theme.Card,
         Text = tostring(val) .. " Pet",
         TextColor3 = Theme.Subtext,
         Font = Enum.Font.GothamBold,
-        TextSize = 11,
+        TextSize = 13,
         AutoButtonColor = false,
         Parent = BatchRow,
     }, {
-        make("UICorner", { CornerRadius = UDim.new(0, 7) }),
+        make("UICorner", { CornerRadius = UDim.new(0, 8) }),
         make("UIStroke", { Color = Theme.Border, Thickness = 1 }),
     })
     batchButtons[val] = b
@@ -913,17 +1035,17 @@ for _, val in ipairs({ 10, 20, 30, 40 }) do
 end
 updateBatchVisuals()
 
---// 6. AUTO TRADE CONTROLS
+--// 6. AUTO TRADE (1 TOGGLE ALL-IN-ONE)
 createSectionTitle("5. Kontrol Auto Trade")
 
-local senderToggleRef
-local receiverToggleRef
+local autoTradeToggleRef
 
 local function resetTradeSession()
     tradeActive = false
     tradePartnerId = nil
     tradeRevision = 0
     tradeOfferSent = false
+    tradeHasAnyOffer = false
     tradeReadyUnlockAt = 0
     tradeMyLocked = false
     tradeInReview = false
@@ -940,12 +1062,10 @@ local function fireTrade(payload)
 end
 
 local function sendNextPetOffer()
-    if not tradeActive or tradeOfferSent then return end
+    if not tradeActive or tradeOfferSent then return false end
     local _, uids = scanTradeablePets()
     if #uids == 0 then
-        setStatus("Bag Kosong", "Tidak ada pet tersisa sesuai filter. Membatalkan trade...", Theme.Warning)
-        fireTrade({ Action = "Cancel" })
-        return
+        return false
     end
 
     local count = math.min(#uids, math.clamp(maxPerTrade, 1, 40))
@@ -960,6 +1080,7 @@ local function sendNextPetOffer()
 
     tradeRevision += 1
     tradeOfferSent = true
+    tradeHasAnyOffer = true
     lastOfferBatchCount = count
     tradeReadyUnlockAt = os.clock() + 5.2
 
@@ -969,6 +1090,7 @@ local function sendNextPetOffer()
         Refs = refs,
         Revision = tradeRevision,
     })
+    return true
 end
 
 -- Listener TradeUpdate dari server
@@ -979,11 +1101,11 @@ if TradeUpdate then
         if type(t) ~= "string" then return end
 
         if t == "Request" then
-            -- Auto accept kalau mode Receiver aktif
-            if autoTradeReceiver and not tradeActive then
-                setStatus("Incoming Trade", "Menerima request trade masuk...", Theme.Accent)
+            -- Otomatis terima request trade masuk jika Auto Trade ON
+            if autoTradeEnabled and not tradeActive then
+                setStatus("Incoming Trade", "Otomatis menerima request trade masuk...", Theme.Accent)
                 task.delay(0.25, function()
-                    if not destroyed and autoTradeReceiver and not tradeActive then
+                    if not destroyed and autoTradeEnabled and not tradeActive then
                         fireTrade({ Action = "Respond", Accepted = true })
                     end
                 end)
@@ -995,18 +1117,22 @@ if TradeUpdate then
             tradePartnerId = msg.OtherUserId or msg.PartnerUserId or msg.TargetUserId or targetUserId
             tradeReadyUnlockAt = os.clock() + 5.2
 
-            if autoTradeSender then
-                setStatus("Trade Dimulai", "Menyiapkan batch pet (maks " .. maxPerTrade .. ")...", Theme.Accent)
-                task.delay(0.35, function()
-                    if not destroyed and tradeActive and autoTradeSender then
-                        sendNextPetOffer()
-                    end
-                end)
-            elseif autoTradeReceiver then
-                setStatus("Trade Dimulai (Receiver)", "Menunggu pengirim mengisi pet...", Theme.Accent)
+            if autoTradeEnabled then
+                local _, uids = scanTradeablePets()
+                if #uids > 0 then
+                    setStatus("Trade Dimulai", "Mengisi batch pet (maks " .. maxPerTrade .. ")...", Theme.Accent)
+                    task.delay(0.35, function()
+                        if not destroyed and tradeActive and autoTradeEnabled then
+                            sendNextPetOffer()
+                        end
+                    end)
+                else
+                    setStatus("Trade Dimulai", "Menunggu partner mengisi pet...", Theme.Accent)
+                end
             end
 
         elseif t == "Offer" then
+            tradeHasAnyOffer = true
             local cd = tonumber(msg.Cooldown) or 5
             tradeReadyUnlockAt = math.max(tradeReadyUnlockAt, os.clock() + cd + 0.35)
             tradeMyLocked = false
@@ -1026,8 +1152,8 @@ if TradeUpdate then
         elseif t == "Review" then
             tradeInReview = true
             tradeMyConfirmed = false
-            if autoTradeSender or autoTradeReceiver then
-                setStatus("Review Phase", "Kedua player Ready! Mengirim Confirm...", Theme.Success)
+            if autoTradeEnabled then
+                setStatus("Review Phase", "Kedua player Ready! Otomatis Confirm...", Theme.Success)
                 task.delay(0.35, function()
                     if not destroyed and tradeActive and tradeInReview and not tradeMyConfirmed then
                         fireTrade({ Action = "Confirm" })
@@ -1047,7 +1173,11 @@ if TradeUpdate then
         elseif t == "Completed" then
             totalTradedCount += lastOfferBatchCount
             resetTradeSession()
-            setStatus("Trade Selesai!", "Total terkirim sesi ini: " .. totalTradedCount .. " pet.", Theme.Success)
+            if totalTradedCount > 0 then
+                setStatus("Trade Selesai!", "Total terkirim sesi ini: " .. totalTradedCount .. " pet.", Theme.Success)
+            else
+                setStatus("Trade Selesai!", "Trade berhasil! Standby untuk trade berikutnya.", Theme.Success)
+            end
             task.delay(0.6, refreshPetList)
 
         elseif t == "Cancelled" or t == "Declined" or t == "Denied" or t == "FailedValidation" then
@@ -1059,7 +1189,7 @@ if TradeUpdate then
     end))
 end
 
--- Loop utama untuk Request, Countdown Ready (5s), dan Confirm
+-- Loop utama (All-in-One)
 task.spawn(function()
     local lastRequestSent = 0
     local lastReadyAttempt = 0
@@ -1068,23 +1198,23 @@ task.spawn(function()
     while not destroyed do
         task.wait(0.25)
 
-        if autoTradeSender or autoTradeReceiver then
+        if autoTradeEnabled then
             if tradeActive then
                 local now = os.clock()
 
-                -- Fase Review -> Confirm
+                -- 1) Fase Review -> Auto Confirm
                 if tradeInReview then
                     if not tradeMyConfirmed and (now - lastConfirmAttempt) >= 1.2 then
                         lastConfirmAttempt = now
                         fireTrade({ Action = "Confirm" })
                     end
 
-                -- Fase Offer -> Tunggu CD 5 detik -> Ready (Lock)
+                -- 2) Fase Offer -> Tunggu CD 5 detik -> Auto Ready (Lock)
                 elseif not tradeMyLocked then
-                    -- Untuk Sender: pastikan offer sudah dikirim
-                    if autoTradeSender and not tradeOfferSent then
+                    local _, uids = scanTradeablePets()
+                    if #uids > 0 and not tradeOfferSent then
                         sendNextPetOffer()
-                    else
+                    elseif tradeHasAnyOffer then
                         local remain = tradeReadyUnlockAt - now
                         if remain > 0 then
                             setStatus(
@@ -1094,68 +1224,58 @@ task.spawn(function()
                             )
                         elseif (now - lastReadyAttempt) >= 1.2 then
                             lastReadyAttempt = now
-                            setStatus("Clicking Ready", "Mengunci trade (Lock = true)...", Theme.Success)
+                            setStatus("Clicking Ready", "Mengunci trade (Ready)...", Theme.Success)
                             fireTrade({ Action = "Lock", Locked = true })
                         end
                     end
                 end
 
-            elseif autoTradeSender then
-                -- Belum dalam trade -> cek apakah target valid & masih ada pet
+            else
+                -- Tidak sedang dalam trade:
+                -- Jika Target Player & Pet dipilih -> Auto kirim request (Sender)
+                -- Jika tidak -> Standby menunggu request trade masuk (Receiver)
                 local targetPlr = targetUserId and Players:GetPlayerByUserId(targetUserId) or nil
                 local _, uids = scanTradeablePets()
 
-                if not targetPlr then
-                    setStatus("Menunggu Target", "Pilih target player di server terlebih dahulu.", Theme.Warning)
-                elseif #uids == 0 then
-                    setStatus("Selesai!", "Semua pet sesuai filter sudah habis / tidak ada pet dicentang.", Theme.Success)
-                    autoTradeSender = false
-                    if senderToggleRef then senderToggleRef.Set(false, true) end
+                if targetPlr and #uids > 0 then
+                    if (os.clock() - lastRequestSent) >= 3.0 then
+                        lastRequestSent = os.clock()
+                        setStatus(
+                            "Mengirim Request",
+                            string.format("Request trade ke %s (%d pet tersisa)...", tostring(targetDisplayName or targetPlr.Name), #uids),
+                            Theme.Accent
+                        )
+                        fireTrade({
+                            Action = "Request",
+                            TargetUserId = targetPlr.UserId,
+                        })
+                    end
+                elseif targetPlr and #uids == 0 and totalTradedCount > 0 then
+                    setStatus("Selesai!", "Semua pet terpilih (" .. totalTradedCount .. " pet) sudah terkirim.", Theme.Success)
+                    autoTradeEnabled = false
+                    if autoTradeToggleRef then autoTradeToggleRef.Set(false, true) end
                     refreshPetList()
-                elseif (os.clock() - lastRequestSent) >= 3.0 then
-                    lastRequestSent = os.clock()
-                    setStatus(
-                        "Mengirim Request",
-                        string.format("Request trade ke %s (%d pet tersisa)...", tostring(targetDisplayName or targetPlr.Name), #uids),
-                        Theme.Accent
-                    )
-                    fireTrade({
-                        Action = "Request",
-                        TargetUserId = targetPlr.UserId,
-                    })
+                else
+                    setStatus("Standby (Auto Accept)", "Menunggu request trade masuk (atau pilih Target & Pet untuk mengirim).", Theme.Success)
                 end
             end
         end
     end
 end)
 
-senderToggleRef = createToggleRow("Auto Trade (Sender — Kirim Pet)", false, function(on)
-    autoTradeSender = on
+autoTradeToggleRef = createToggleRow("Auto Trade (All-in-One)", false, function(on)
+    autoTradeEnabled = on
     if on then
-        autoTradeReceiver = false
-        if receiverToggleRef then receiverToggleRef.Set(false, true) end
         totalTradedCount = 0
+        local targetPlr = targetUserId and Players:GetPlayerByUserId(targetUserId) or nil
         local _, uids = scanTradeablePets()
-        if not targetUserId then
-            setStatus("Target Kosong", "Pilih target player di atas dulu ya!", Theme.Warning)
-        elseif #uids == 0 then
-            setStatus("Pet Kosong", "Centang minimal 1 jenis pet di daftar Bag dulu!", Theme.Warning)
+        if targetPlr and #uids > 0 then
+            setStatus("Auto Trade ON", "Otomatis kirim " .. #uids .. " pet ke " .. tostring(targetDisplayName or targetPlr.Name) .. ".", Theme.Success)
         else
-            setStatus("Auto Trade ON", "Siap mengirim " .. #uids .. " pet (batch maks " .. maxPerTrade .. ").", Theme.Success)
+            setStatus("Standby (Auto Accept)", "Otomatis terima trade masuk → Ready → Confirm.", Theme.Success)
         end
     else
         setStatus("Idle", "Auto Trade dimatikan.", Theme.Subtext)
-    end
-end)
-
-receiverToggleRef = createToggleRow("Auto Accept & Confirm (Receiver)", false, function(on)
-    autoTradeReceiver = on
-    if on then
-        autoTradeSender = false
-        if senderToggleRef then senderToggleRef.Set(false, true) end
-        setStatus("Receiver Mode ON", "Otomatis Accept request masuk → Ready → Confirm.", Theme.Success)
-    else
-        setStatus("Idle", "Receiver Mode dimatikan.", Theme.Subtext)
     end
 end)
 
@@ -1184,8 +1304,7 @@ end))
 local function cleanup()
     if destroyed then return end
     destroyed = true
-    autoTradeSender = false
-    autoTradeReceiver = false
+    autoTradeEnabled = false
     for _, c in ipairs(connections) do
         pcall(function() c:Disconnect() end)
     end
@@ -1200,4 +1319,4 @@ CloseBtn.MouseButton1Click:Connect(cleanup)
 -- Initial Scan
 refreshPlayerList()
 refreshPetList()
-setStatus("Siap Digunakan", "Pilih target player & centang pet dari Bag. (RightCtrl = Hide/Show)", Theme.Accent)
+setStatus("Siap Digunakan", "Pilih target & pet, atau langsung nyalakan Auto Trade. (RightCtrl = Hide/Show)", Theme.Accent)
