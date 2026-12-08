@@ -1039,6 +1039,8 @@ updateBatchVisuals()
 createSectionTitle("5. Kontrol Auto Trade")
 
 local autoTradeToggleRef
+local NEXT_TRADE_DELAY = 4.5 -- jeda (detik) setelah 1 trade selesai sebelum kirim request berikutnya
+local nextTradeAllowedAt = 0
 
 local function resetTradeSession()
     tradeActive = false
@@ -1101,10 +1103,9 @@ if TradeUpdate then
         if type(t) ~= "string" then return end
 
         if t == "Request" then
-            -- Otomatis terima request trade masuk jika Auto Trade ON
             if autoTradeEnabled and not tradeActive then
                 setStatus("Incoming Trade", "Otomatis menerima request trade masuk...", Theme.Accent)
-                task.delay(0.25, function()
+                task.delay(0.4, function()
                     if not destroyed and autoTradeEnabled and not tradeActive then
                         fireTrade({ Action = "Respond", Accepted = true })
                     end
@@ -1121,7 +1122,7 @@ if TradeUpdate then
                 local _, uids = scanTradeablePets()
                 if #uids > 0 then
                     setStatus("Trade Dimulai", "Mengisi batch pet (maks " .. maxPerTrade .. ")...", Theme.Accent)
-                    task.delay(0.35, function()
+                    task.delay(0.45, function()
                         if not destroyed and tradeActive and autoTradeEnabled then
                             sendNextPetOffer()
                         end
@@ -1173,23 +1174,25 @@ if TradeUpdate then
         elseif t == "Completed" then
             totalTradedCount += lastOfferBatchCount
             resetTradeSession()
+            nextTradeAllowedAt = os.clock() + NEXT_TRADE_DELAY
             if totalTradedCount > 0 then
-                setStatus("Trade Selesai!", "Total terkirim sesi ini: " .. totalTradedCount .. " pet.", Theme.Success)
+                setStatus("Trade Selesai!", "Total terkirim: " .. totalTradedCount .. " pet. Jeda " .. NEXT_TRADE_DELAY .. "s...", Theme.Success)
             else
                 setStatus("Trade Selesai!", "Trade berhasil! Standby untuk trade berikutnya.", Theme.Success)
             end
-            task.delay(0.6, refreshPetList)
+            task.delay(1.0, refreshPetList)
 
         elseif t == "Cancelled" or t == "Declined" or t == "Denied" or t == "FailedValidation" then
             local reason = tostring(msg.Message or msg.Reason or t)
             resetTradeSession()
-            setStatus("Trade Berakhir", reason, Theme.Warning)
-            task.delay(0.5, refreshPetList)
+            nextTradeAllowedAt = os.clock() + 3.5
+            setStatus("Trade Berakhir", reason .. " (Jeda 3.5s)", Theme.Warning)
+            task.delay(0.8, refreshPetList)
         end
     end))
 end
 
--- Loop utama (All-in-One)
+-- Loop utama (All-in-One + Jeda Antar Trade)
 task.spawn(function()
     local lastRequestSent = 0
     local lastReadyAttempt = 0
@@ -1202,14 +1205,12 @@ task.spawn(function()
             if tradeActive then
                 local now = os.clock()
 
-                -- 1) Fase Review -> Auto Confirm
                 if tradeInReview then
                     if not tradeMyConfirmed and (now - lastConfirmAttempt) >= 1.2 then
                         lastConfirmAttempt = now
                         fireTrade({ Action = "Confirm" })
                     end
 
-                -- 2) Fase Offer -> Tunggu CD 5 detik -> Auto Ready (Lock)
                 elseif not tradeMyLocked then
                     local _, uids = scanTradeablePets()
                     if #uids > 0 and not tradeOfferSent then
@@ -1231,15 +1232,20 @@ task.spawn(function()
                 end
 
             else
-                -- Tidak sedang dalam trade:
-                -- Jika Target Player & Pet dipilih -> Auto kirim request (Sender)
-                -- Jika tidak -> Standby menunggu request trade masuk (Receiver)
+                local now = os.clock()
                 local targetPlr = targetUserId and Players:GetPlayerByUserId(targetUserId) or nil
                 local _, uids = scanTradeablePets()
 
                 if targetPlr and #uids > 0 then
-                    if (os.clock() - lastRequestSent) >= 3.0 then
-                        lastRequestSent = os.clock()
+                    local waitRemain = nextTradeAllowedAt - now
+                    if waitRemain > 0 then
+                        setStatus(
+                            string.format("Jeda Trade (%ds)", math.ceil(waitRemain)),
+                            string.format("Menunggu %.1f detik sebelum request berikutnya (%d pet tersisa)...", waitRemain, #uids),
+                            Theme.Warning
+                        )
+                    elseif (now - lastRequestSent) >= 3.5 then
+                        lastRequestSent = now
                         setStatus(
                             "Mengirim Request",
                             string.format("Request trade ke %s (%d pet tersisa)...", tostring(targetDisplayName or targetPlr.Name), #uids),
@@ -1267,6 +1273,7 @@ autoTradeToggleRef = createToggleRow("Auto Trade (All-in-One)", false, function(
     autoTradeEnabled = on
     if on then
         totalTradedCount = 0
+        nextTradeAllowedAt = 0
         local targetPlr = targetUserId and Players:GetPlayerByUserId(targetUserId) or nil
         local _, uids = scanTradeablePets()
         if targetPlr and #uids > 0 then
