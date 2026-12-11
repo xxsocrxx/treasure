@@ -283,8 +283,8 @@ local ScreenGui = make("ScreenGui", {
 })
 safeParentGui(ScreenGui)
 
--- Main Window (Compact 2-Column: 560 x 352)
-local baseW, baseH = 560, 352
+-- Main Window (Clean 2-Column: 620 x 344 — Bigger & Crisp on Mobile/PC)
+local baseW, baseH = 620, 344
 local MainFrame = make("Frame", {
     Name = "MainFrame",
     AnchorPoint = Vector2.new(0.5, 0.5),
@@ -296,10 +296,10 @@ local MainFrame = make("Frame", {
     Parent = ScreenGui,
 }, {
     make("UICorner", { CornerRadius = UDim.new(0, 13) }),
-    make("UIStroke", { Color = Theme.Border, Thickness = 1.4 }),
+    make("UIStroke", { Color = Theme.Border, Thickness = 1.5 }),
 })
 
--- Responsive UIScale (Sharp on Mobile & PC)
+-- Responsive UIScale (Larger & Super Readable on Mobile & PC)
 local UIScale = make("UIScale", { Scale = 1, Parent = MainFrame })
 local function updateScale()
     local cam = workspace.CurrentCamera
@@ -309,11 +309,11 @@ local function updateScale()
     local isMobile = (UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled)
         or (vp.X < 960 or vp.Y < 580)
     if isMobile then
-        local s = math.min(0.92, (vp.X * 0.86) / baseW, (vp.Y * 0.80) / baseH)
-        UIScale.Scale = math.clamp(s, 0.55, 0.92)
+        local s = math.min(1.06, (vp.X * 0.90) / baseW, (vp.Y * 0.86) / baseH)
+        UIScale.Scale = math.clamp(s, 0.68, 1.06)
     else
-        local s = math.min(1.06, (vp.X * 0.72) / baseW, (vp.Y * 0.72) / baseH)
-        UIScale.Scale = math.clamp(s, 0.85, 1.06)
+        local s = math.min(1.16, (vp.X * 0.78) / baseW, (vp.Y * 0.78) / baseH)
+        UIScale.Scale = math.clamp(s, 0.96, 1.16)
     end
 end
 updateScale()
@@ -363,7 +363,7 @@ local PillBtn = make("TextButton", {
 
 -- Topbar
 local Topbar = make("Frame", {
-    Size = UDim2.new(1, 0, 0, 44),
+    Size = UDim2.new(1, 0, 0, 48),
     BackgroundColor3 = Theme.Topbar,
     BorderSizePixel = 0,
     Parent = MainFrame,
@@ -377,25 +377,25 @@ local Topbar = make("Frame", {
 })
 
 make("TextLabel", {
-    Size = UDim2.new(1, -100, 0, 20),
+    Size = UDim2.new(1, -106, 0, 22),
     Position = UDim2.fromOffset(14, 5),
     BackgroundTransparency = 1,
     Text = "Auto Trade Hub",
     TextColor3 = Theme.Text,
     Font = FONT_BOLD,
-    TextSize = 17,
+    TextSize = 20,
     TextXAlignment = Enum.TextXAlignment.Left,
     Parent = Topbar,
 })
 
 make("TextLabel", {
-    Size = UDim2.new(1, -100, 0, 15),
-    Position = UDim2.fromOffset(14, 24),
+    Size = UDim2.new(1, -106, 0, 16),
+    Position = UDim2.fromOffset(14, 27),
     BackgroundTransparency = 1,
     Text = "Pets • Max 40 • Skip Equip & At Sea",
     TextColor3 = Theme.Accent,
     Font = FONT_SEMI,
-    TextSize = 12.5,
+    TextSize = 14,
     TextXAlignment = Enum.TextXAlignment.Left,
     Parent = Topbar,
 })
@@ -459,8 +459,8 @@ makeDraggable(PillBtn, PillBtn)
 --// 2-COLUMN BODY (Left: Mutasi | Right: Target, Bag, Max, Kontrol)
 --// ============================================================
 local Body = make("Frame", {
-    Position = UDim2.fromOffset(10, 52),
-    Size = UDim2.new(1, -20, 1, -62),
+    Position = UDim2.fromOffset(10, 56),
+    Size = UDim2.new(1, -20, 1, -66),
     BackgroundTransparency = 1,
     Parent = MainFrame,
 })
@@ -475,8 +475,8 @@ local LeftCol = make("Frame", {
 }, {
     make("UICorner", { CornerRadius = UDim.new(0, 10) }),
     make("UIStroke", { Color = Theme.Border, Transparency = 0.3, Thickness = 1.1 }),
-    make("UIPadding", { PaddingTop = UDim.new(0, 9), PaddingBottom = UDim.new(0, 9), PaddingLeft = UDim.new(0, 9), PaddingRight = UDim.new(0, 9) }),
-    make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 7) }),
+    make("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10), PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }),
+    make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 8) }),
 })
 
 local RightCol = make("Frame", {
@@ -489,18 +489,18 @@ local RightCol = make("Frame", {
 }, {
     make("UICorner", { CornerRadius = UDim.new(0, 10) }),
     make("UIStroke", { Color = Theme.Border, Transparency = 0.3, Thickness = 1.1 }),
-    make("UIPadding", { PaddingTop = UDim.new(0, 9), PaddingBottom = UDim.new(0, 9), PaddingLeft = UDim.new(0, 9), PaddingRight = UDim.new(0, 9) }),
-    make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 7) }),
+    make("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10), PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }),
+    make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 8) }),
 })
 
 local function makeSectionLabel(parent, text, order)
     return make("TextLabel", {
-        Size = UDim2.new(1, 0, 0, 16),
+        Size = UDim2.new(1, 0, 0, 18),
         BackgroundTransparency = 1,
         Text = text,
         TextColor3 = Theme.Accent,
         Font = FONT_BOLD,
-        TextSize = 13,
+        TextSize = 15,
         TextXAlignment = Enum.TextXAlignment.Left,
         LayoutOrder = order,
         Parent = parent,
@@ -510,7 +510,7 @@ end
 local function createToggleRow(parent, labelText, defaultVal, order, onChange)
     local state = defaultVal == true
     local row = make("TextButton", {
-        Size = UDim2.new(1, 0, 0, 36),
+        Size = UDim2.new(1, 0, 0, 42),
         BackgroundColor3 = Theme.Card,
         Text = "",
         AutoButtonColor = false,
@@ -522,13 +522,13 @@ local function createToggleRow(parent, labelText, defaultVal, order, onChange)
     local stroke = make("UIStroke", { Color = state and Theme.Accent or Theme.Border, Transparency = 0.3, Thickness = 1.1, Parent = row })
 
     make("TextLabel", {
-        Size = UDim2.new(1, -56, 1, 0),
+        Size = UDim2.new(1, -58, 1, 0),
         Position = UDim2.fromOffset(10, 0),
         BackgroundTransparency = 1,
         Text = labelText,
         TextColor3 = Theme.Text,
         Font = FONT_SEMI,
-        TextSize = 14.5,
+        TextSize = 16.5,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
         Parent = row,
@@ -757,12 +757,12 @@ local function openPopupModal(title, getItems, isSelectedFn, onPickFn, isMulti, 
                 shown = shown + 1
                 local sel = isSelectedFn(item)
                 local btn = make("TextButton", {
-                    Size = UDim2.new(1, -4, 0, 34),
+                    Size = UDim2.new(1, -4, 0, 38),
                     BackgroundColor3 = sel and Theme.AccentDim or Theme.Card,
                     Text = (sel and "  [✓]  " or "  ") .. lbl,
                     TextColor3 = sel and Theme.Accent or Theme.Text,
                     Font = sel and FONT_BOLD or FONT_SEMI,
-                    TextSize = 15,
+                    TextSize = 16.5,
                     TextXAlignment = Enum.TextXAlignment.Left,
                     TextTruncate = Enum.TextTruncate.AtEnd,
                     AutoButtonColor = false,
@@ -829,60 +829,60 @@ end
 -- Helper row: [ Dropdown Button ] [ Scan Button ]
 local function createDropdownWithScan(parent, placeholder, scanText, order, onOpen, onScan)
     local row = make("Frame", {
-        Size = UDim2.new(1, 0, 0, 34),
+        Size = UDim2.new(1, 0, 0, 38),
         BackgroundTransparency = 1,
         LayoutOrder = order,
         Parent = parent,
     })
 
     local dropBtn = make("TextButton", {
-        Size = UDim2.new(1, -68, 1, 0),
+        Size = UDim2.new(1, -72, 1, 0),
         BackgroundColor3 = Theme.InputBg,
         Text = "",
         AutoButtonColor = false,
         Parent = row,
     }, {
         make("UICorner", { CornerRadius = UDim.new(0, 8) }),
-        make("UIStroke", { Color = Theme.Border, Thickness = 1.1 }),
+        make("UIStroke", { Color = Theme.Border, Thickness = 1.2 }),
     })
 
     local valLbl = make("TextLabel", {
         Size = UDim2.new(1, -24, 1, 0),
-        Position = UDim2.fromOffset(9, 0),
+        Position = UDim2.fromOffset(10, 0),
         BackgroundTransparency = 1,
         Text = placeholder,
         TextColor3 = Theme.Text,
         Font = FONT_BOLD,
-        TextSize = 14.5,
+        TextSize = 16,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
         Parent = dropBtn,
     })
 
     make("TextLabel", {
-        Size = UDim2.fromOffset(18, 34),
-        Position = UDim2.new(1, -20, 0, 0),
+        Size = UDim2.fromOffset(18, 38),
+        Position = UDim2.new(1, -21, 0, 0),
         BackgroundTransparency = 1,
         Text = "▼",
         TextColor3 = Theme.Accent,
         Font = FONT_BOLD,
-        TextSize = 11,
+        TextSize = 12,
         Parent = dropBtn,
     })
 
     local scanBtn = make("TextButton", {
-        Size = UDim2.fromOffset(62, 34),
-        Position = UDim2.new(1, -62, 0, 0),
+        Size = UDim2.fromOffset(66, 38),
+        Position = UDim2.new(1, -66, 0, 0),
         BackgroundColor3 = Theme.AccentDim,
         Text = scanText,
         TextColor3 = Theme.Accent,
         Font = FONT_BOLD,
-        TextSize = 14,
+        TextSize = 15.5,
         AutoButtonColor = false,
         Parent = row,
     }, {
         make("UICorner", { CornerRadius = UDim.new(0, 8) }),
-        make("UIStroke", { Color = Theme.Accent, Transparency = 0.35, Thickness = 1 }),
+        make("UIStroke", { Color = Theme.Accent, Transparency = 0.35, Thickness = 1.1 }),
     })
 
     dropBtn.MouseButton1Click:Connect(onOpen)
@@ -1017,7 +1017,7 @@ end)
 makeSectionLabel(RightCol, "4. JUMLAH PET PER TRADE (MAKS 40)", 5)
 
 local amtRow = make("Frame", {
-    Size = UDim2.new(1, 0, 0, 32),
+    Size = UDim2.new(1, 0, 0, 36),
     BackgroundTransparency = 1,
     LayoutOrder = 6,
     Parent = RightCol,
@@ -1048,14 +1048,14 @@ for idx, val in ipairs(amtValues) do
         Text = tostring(val) .. " Pet",
         TextColor3 = Theme.Subtext,
         Font = FONT_BOLD,
-        TextSize = 14,
+        TextSize = 15.5,
         AutoButtonColor = false,
         LayoutOrder = idx,
         Parent = amtRow,
     }, {
         make("UICorner", { CornerRadius = UDim.new(0, 7) }),
     })
-    local st = make("UIStroke", { Color = Theme.Border, Thickness = 1, Parent = b })
+    local st = make("UIStroke", { Color = Theme.Border, Thickness = 1.1, Parent = b })
     table.insert(amtButtons, { Val = val, Btn = b, Stroke = st })
     b.MouseButton1Click:Connect(function()
         maxPerTrade = val
@@ -1064,59 +1064,11 @@ for idx, val in ipairs(amtValues) do
 end
 refreshAmtButtons()
 
--- 5. Kontrol Auto Trade + Live Status
+-- 5. Kontrol Auto Trade (Tanpa Status Card — Fokus Fitur Saja!)
 makeSectionLabel(RightCol, "5. KONTROL AUTO TRADE", 7)
 
 local autoTradeToggleRef
-
--- Status Card
-local StatusCard = make("Frame", {
-    Size = UDim2.new(1, 0, 0, 50),
-    BackgroundColor3 = Theme.InputBg,
-    LayoutOrder = 9,
-    Parent = RightCol,
-}, {
-    make("UICorner", { CornerRadius = UDim.new(0, 8) }),
-})
-local StatusStroke = make("UIStroke", { Color = Theme.Accent, Transparency = 0.4, Thickness = 1, Parent = StatusCard })
-
-local StatusTitle = make("TextLabel", {
-    Size = UDim2.new(1, -16, 0, 18),
-    Position = UDim2.fromOffset(8, 5),
-    BackgroundTransparency = 1,
-    Text = "Siap Digunakan",
-    TextColor3 = Theme.Accent,
-    Font = FONT_BOLD,
-    TextSize = 14.5,
-    TextXAlignment = Enum.TextXAlignment.Left,
-    TextTruncate = Enum.TextTruncate.AtEnd,
-    Parent = StatusCard,
-})
-
-local StatusDetail = make("TextLabel", {
-    Size = UDim2.new(1, -16, 0, 22),
-    Position = UDim2.fromOffset(8, 23),
-    BackgroundTransparency = 1,
-    Text = "Pilih target & pet, lalu aktifkan Auto Trade.",
-    TextColor3 = Theme.Subtext,
-    Font = FONT_SEMI,
-    TextSize = 13.5,
-    TextXAlignment = Enum.TextXAlignment.Left,
-    TextTruncate = Enum.TextTruncate.AtEnd,
-    Parent = StatusCard,
-})
-
-local function setStatus(title, detail, col)
-    if destroyed then return end
-    elevateIdentity()
-    pcall(function()
-        StatusTitle.Text = tostring(title or "")
-        StatusDetail.Text = tostring(detail or "")
-        local c = col or Theme.Accent
-        StatusTitle.TextColor3 = c
-        StatusStroke.Color = c
-    end)
-end
+local function setStatus() end
 
 --// ============================================================
 --// TRADE LOGIC (ALL-IN-ONE + DELAY ANTAR TRADE)
