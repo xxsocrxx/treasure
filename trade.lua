@@ -283,8 +283,8 @@ local ScreenGui = make("ScreenGui", {
 })
 safeParentGui(ScreenGui)
 
--- Main Window (Clean 2-Column: 620 x 344 — Bigger & Crisp on Mobile/PC)
-local baseW, baseH = 620, 344
+-- Main Window (Clean 2-Column: 620 x 378 — Exact Fit, Zero Overflow)
+local baseW, baseH = 620, 378
 local MainFrame = make("Frame", {
     Name = "MainFrame",
     AnchorPoint = Vector2.new(0.5, 0.5),
